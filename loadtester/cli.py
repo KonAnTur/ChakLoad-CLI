@@ -1,7 +1,9 @@
 """CLI interface for the loadtester tool."""
 import typer
 from typing import Optional
+from pathlib import Path
 import sys
+import yaml
 from rich.console import Console
 from rich.text import Text
 from rich.panel import Panel
@@ -16,6 +18,7 @@ from loadtester.frameworks.enhanced_runner import EnhancedHttpRunner
 from loadtester.frameworks.k6_runner import K6Runner
 from loadtester.frameworks import get_available_frameworks
 from loadtester.config import Config, load_default_config
+from loadtester.views import print_config, print_saved_configs
 from loadtester.utils.logger import logger
 
 app = typer.Typer()
@@ -75,6 +78,30 @@ def interactive_command_selector():
         command = selected.split(' - ')[0]  # Extract command name
         return command
     return None
+
+@app.command("config", help="Load a config from a path and run/show it")
+def config_cmd(
+    path: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True,
+                                help="Path to the YAML config file"),
+    action: str = typer.Argument("run", help="What to do with the config: run | show"),
+):
+    """Load a config directly from a file path and either run or show it."""
+    with open(path, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    config.from_dict(data)
+
+    action = action.lower()
+    if action == "show":
+        print_config(config)
+        return
+    if action == "run":
+        print_config(config)
+        handle_run_command()
+        return
+
+    typer.echo(f"Unknown action: {action}. Use: run | show")
+    raise typer.Exit(code=1)
+
 
 @app.command("interactive", help="Start the interactive CLI interface")
 def interactive_cmd():
@@ -353,22 +380,27 @@ def handle_run_command():
 
 def handle_config_command(args):
     """Handle configuration commands."""
-    if not args:
-        typer.echo(f"Current config:")
-        typer.echo(f"  Framework: {config.framework}")
-        typer.echo(f"  Test Type: {config.test_type}")
-        typer.echo(f"  URL: {config.target_url}")
-        typer.echo(f"  Users: {config.users}")
-        typer.echo(f"  Duration: {config.duration}s")
-        typer.echo(f"  Ramp-up: {config.rampup}s")
-    elif args[0].lower() == 'show':
-        typer.echo(f"Current config:")
-        typer.echo(f"  Framework: {config.framework}")
-        typer.echo(f"  Test Type: {config.test_type}")
-        typer.echo(f"  URL: {config.target_url}")
-        typer.echo(f"  Users: {config.users}")
-        typer.echo(f"  Duration: {config.duration}s")
-        typer.echo(f"  Ramp-up: {config.rampup}s")
+    if not args or args[0].lower() == 'show':
+        print_config(config)
+        return
+
+    if args[0].lower() == 'save':
+        if len(args) < 2:
+            typer.echo("Usage: /config save <name>")
+            return
+        path = config.save_config(args[1])
+        typer.echo(f"✓ Config saved to: {path}")
+    elif args[0].lower() == 'load':
+        if len(args) < 2:
+            typer.echo("Usage: /config load <name>")
+            return
+        try:
+            config.load_config(args[1])
+        except FileNotFoundError:
+            typer.echo(f"❌ Config '{args[1]}' not found.")
+            return
+        typer.echo(f"✓ Config '{args[1]}' loaded.")
+        print_config(config)
     else:
         typer.echo(f"Config command '{args[0]}' not yet implemented in this MVP.")
 

@@ -1,0 +1,7 @@
+custom_params: {}
+duration: 30
+framework: simple
+rampup: 10
+target_url: https://httpbin.org/get
+test_type: web-site
+users: 50

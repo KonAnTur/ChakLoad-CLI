@@ -74,6 +74,15 @@ In the interactive mode, you can use commands like:
 - `/users 100` - Set the number of concurrent users
 - `/run` - Start the load test
 
+## Non-interactive mode
+
+Run a saved YAML config directly without entering the interactive shell:
+
+```bash
+chakload config path/to/config.yaml run
+chakload config path/to/config.yaml show
+```
+
 ## Command Reference
 
 - `/help` - Show available commands
